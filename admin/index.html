@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ledger Admin</title>
+<meta name="google" content="notranslate">
+<meta name="theme-color" content="#16201c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ledger Admin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/admin-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/admin-apple-touch-icon.png">
+<style>
+/* Admin console: a dark, compact queue so it reads as a different app from Ledger itself. */
+:root {
+  --bg: #0e1412; --surface: #161f1b; --surface-2: #1c2722; --line: #2a3832;
+  --ink: #e4ede9; --muted: #95a69e; --accent: #4cbc8f; --accent-ink: #0b1a14; --accent-soft: #1d3a2f;
+  --warn: #e0a54a; --warn-soft: #3a2e18; --over: #ef7a6c; --over-soft: #42221f;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.45; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.wrap {
+  max-width: 560px; margin: 0 auto; display: grid; gap: 14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 32px) max(16px, env(safe-area-inset-left, 0px));
+}
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand img { width: 44px; height: 44px; border-radius: 11px; }
+.brand h1 { margin: 0; font-size: 1.3rem; }
+.brand p { margin: 0; color: var(--muted); font-size: 0.82rem; overflow-wrap: anywhere; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 10px; }
+.card h2 { margin: 0; font-size: 1rem; }
+.small { font-size: 0.85rem; } .muted { color: var(--muted); }
+p { margin: 0; }
+.btn { height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 600; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn-danger { background: transparent; border-color: var(--over); color: var(--over); }
+.btn-sm { height: 38px; padding: 0 14px; }
+.link-btn { border: none; background: none; color: var(--accent); font-weight: 600; padding: 8px 4px; }
+.input { height: 48px; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 0 12px; }
+.field { display: grid; gap: 6px; } .field label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.msg { font-size: 0.9rem; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); }
+.msg.err { background: var(--over-soft); color: var(--over); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+.seg button { height: 40px; border: none; background: none; border-radius: 9px; font-weight: 600; color: var(--muted); font-size: 0.9rem; }
+.seg button[aria-selected="true"] { background: var(--surface-2); color: var(--ink); }
+.count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--warn); color: #1a1205; font-size: 0.75rem; line-height: 20px; }
+.list { display: grid; gap: 8px; }
+.req { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
+.req.pending { border-left: 4px solid var(--warn); }
+.req-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.req-email { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.req-when { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.req-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.req-actions .btn { flex: 1 1 auto; }
+.chip { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; justify-self: start; }
+.chip.ok { background: var(--accent-soft); color: var(--accent); }
+.chip.no { background: var(--over-soft); color: var(--over); }
+.empty { text-align: center; color: var(--muted); padding: 28px 8px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); z-index: 40;
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 0.9rem; font-weight: 600; max-width: calc(100% - 32px); }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: var(--muted); margin-right: 6px; }
+.dot.on { background: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><img src="icons/admin-192.png" alt=""><div><h1>Ledger Admin</h1><p id="who">Approve who can use Ledger</p></div></div>
+    <button class="link-btn" id="signOutBtn" type="button" hidden>Sign out</button>
+  </header>
+
+  <!-- sign in -->
+  <form class="card" id="signInCard" hidden novalidate>
+    <h2>Admin sign in</h2>
+    <p class="small muted">Use the same email and password as your Ledger account.</p>
+    <div class="field"><label for="email">Email</label><input class="input" id="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false"></div>
+    <div class="field"><label for="pass">Password</label><input class="input" id="pass" type="password" autocomplete="current-password"></div>
+    <p class="msg err" id="signInMsg" hidden></p>
+    <button class="btn btn-primary" type="submit" id="signInBtn">Sign in</button>
+    <p class="small muted">Forgot your password? Reset it from the main Ledger app's sign-in screen.</p>
+  </form>
+
+  <!-- not an admin -->
+  <div class="card" id="notAdmin" hidden>
+    <h2>Not an admin account</h2>
+    <p class="small muted">This account can use Ledger, but it can't approve requests. Sign out and sign in with an admin account.</p>
+  </div>
+
+  <!-- console -->
+  <div id="console" hidden style="display:grid; gap:14px">
+    <div class="card" id="notifyCard">
+      <h2><span class="dot" id="notifyDot"></span>Request notifications</h2>
+      <p class="small muted" id="notifyText"></p>
+      <div class="req-actions">
+        <button class="btn btn-primary btn-sm" id="notifyOn" type="button" hidden>Turn on notifications</button>
+        <button class="btn btn-sm" id="notifyTest" type="button" hidden>Send a test</button>
+      </div>
+    </div>
+
+    <div class="seg" role="tablist">
+      <button type="button" role="tab" data-view="pending" aria-selected="true">Requests<span class="count" id="pendingCount" hidden></span></button>
+      <button type="button" role="tab" data-view="approved" aria-selected="false">Approved</button>
+      <button type="button" role="tab" data-view="rejected" aria-selected="false">Declined</button>
+    </div>
+    <div class="list" id="list"></div>
+    <p class="small muted" id="unverified" hidden></p>
+    <p class="small muted" style="text-align:center">The list updates by itself · <a href="../" style="color:var(--accent)">Open Ledger</a></p>
+  </div>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script src="../vendor/supabase.js"></script>
+<script src="../config.js"></script>
+<script src="../push.js"></script>
+<script>
+(function () {
+  "use strict";
+  var cfg = window.LEDGER_CONFIG || {};
+  var $ = function (id) { return document.getElementById(id); };
+  var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "ledger-admin-auth" }
+  });
+  var me = null, rows = [], view = "pending", channel = null;
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  var tt; function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2800); }
+  function ago(iso) {
+    var s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+    if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago";
+    if (s < 86400) return Math.floor(s / 3600) + " h ago"; if (s < 7 * 86400) return Math.floor(s / 86400) + " d ago";
+    return new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
+  }
+  function show(which) {
+    $("signInCard").hidden = which !== "signin"; $("notAdmin").hidden = which !== "notadmin";
+    $("console").hidden = which !== "console"; $("signOutBtn").hidden = which === "signin";
+  }
+
+  // ---------- sign in ----------
+  $("signInCard").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var m = $("signInMsg"); m.hidden = true; $("signInBtn").disabled = true;
+    sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("pass").value }).then(function (r) {
+      if (r.error) throw r.error;
+      return start(r.data.session);
+    }).catch(function (err) {
+      var t = (err && err.message) || "";
+      m.textContent = /invalid login/i.test(t) ? "Email or password is wrong." : /not confirmed/i.test(t) ? "Confirm your email first." : /fetch|network/i.test(t) ? "Can't reach the server. Check your internet." : t || "Couldn't sign in.";
+      m.hidden = false;
+    }).then(function () { $("signInBtn").disabled = false; });
+  });
+  $("signOutBtn").addEventListener("click", function () {
+    if (!confirm("Sign out of Ledger Admin? You'll stop getting request notifications on this phone.")) return;
+    if (channel) { sb.removeChannel(channel); channel = null; }
+    LedgerPush.forget(sb).then(function () { return sb.auth.signOut(); }).catch(function () {}).then(function () {
+      me = null; rows = []; $("who").textContent = "Approve who can use Ledger"; show("signin");
+    });
+  });
+
+  function start(session) {
+    if (!session) { show("signin"); return Promise.resolve(); }
+    me = session.user;
+    $("who").textContent = me.email;
+    return sb.rpc("is_admin").then(function (r) {
+      if (r.error) throw r.error;
+      if (r.data !== true) { show("notadmin"); return; }
+      show("console"); renderNotify(); return load().then(watch);
+    }).catch(function () { show("console"); $("list").textContent = ""; $("list").appendChild(el("div", "empty", "Can't reach the server. Check your internet and reopen the app.")); });
+  }
+
+  // ---------- requests ----------
+  function load() {
+    return sb.from("user_access").select("user_id, email, status, requested_at, decided_at").order("requested_at", { ascending: false }).then(function (r) {
+      if (r.error) throw r.error;
+      rows = r.data || []; render();
+    });
+  }
+  function watch() {
+    if (channel) return;
+    channel = sb.channel("admin-requests").on("postgres_changes", { event: "*", schema: "public", table: "user_access" }, function () { load(); }).subscribe();
+  }
+  function render() {
+    var pending = rows.filter(function (x) { return x.status === "pending"; });
+    var pc = $("pendingCount"); pc.textContent = pending.length; pc.hidden = !pending.length;
+    if (navigator.setAppBadge) { (pending.length ? navigator.setAppBadge(pending.length) : navigator.clearAppBadge()).catch(function () {}); }
+    var unv = rows.filter(function (x) { return x.status === "unverified"; }).length;
+    $("unverified").textContent = unv ? unv + (unv === 1 ? " person has" : " people have") + " signed up but not verified their email yet. They'll show up here once they do." : "";
+    $("unverified").hidden = !unv || view !== "pending";
+    document.querySelectorAll(".seg button").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.view === view)); });
+
+    var list = $("list"); list.textContent = "";
+    var shown = rows.filter(function (x) { return x.status === view; });
+    if (!shown.length) {
+      list.appendChild(el("div", "empty", view === "pending" ? "No requests waiting. You'll get a notification when someone new signs up." : view === "approved" ? "No approved people yet." : "No declined requests."));
+      return;
+    }
+    shown.forEach(function (x) {
+      var card = el("div", "req" + (x.status === "pending" ? " pending" : ""));
+      var top = el("div", "req-top");
+      top.appendChild(el("span", "req-email", x.email + (me && x.user_id === me.id ? " (you)" : "")));
+      top.appendChild(el("span", "req-when", x.status === "pending" ? "asked " + ago(x.requested_at) : x.decided_at ? ago(x.decided_at) : ""));
+      card.appendChild(top);
+      if (me && x.user_id === me.id) { card.appendChild(el("span", "chip ok", "Admin")); list.appendChild(card); return; }
+      var act = el("div", "req-actions");
+      if (x.status !== "approved") act.appendChild(button(x.status === "pending" ? "Approve" : "Approve now", "btn btn-primary btn-sm", function () { decide(x, "approved"); }));
+      if (x.status === "pending") act.appendChild(button("Decline", "btn btn-danger btn-sm", function () {
+        if (confirm("Decline " + x.email + "? They won't be able to use Ledger.")) decide(x, "rejected");
+      }));
+      if (x.status === "approved") act.appendChild(button("Remove access", "btn btn-danger btn-sm", function () {
+        if (confirm("Remove access for " + x.email + "? They'll no longer see any shared data.")) decide(x, "rejected");
+      }));
+      card.appendChild(act);
+      list.appendChild(card);
+    });
+  }
+  function button(label, cls, fn) { var b = el("button", cls, label); b.type = "button"; b.addEventListener("click", function () { b.disabled = true; fn(); setTimeout(function () { b.disabled = false; }, 1500); }); return b; }
+  function decide(x, status) {
+    sb.rpc("admin_decide", { p_user: x.user_id, p_status: status }).then(function (r) {
+      if (r.error) throw r.error;
+      toast(status === "approved" ? x.email + " approved. They've been notified." : x.email + (x.status === "approved" ? " no longer has access." : " declined."));
+      return load();
+    }).catch(function (e) { toast((e && e.message) || "Couldn't save. Check your internet."); });
+  }
+  document.querySelectorAll(".seg button").forEach(function (b) { b.addEventListener("click", function () { view = b.dataset.view; render(); }); });
+
+  // ---------- notifications ----------
+  function renderNotify() {
+    var sup = LedgerPush.support(), txt = $("notifyText"), on = $("notifyOn"), test = $("notifyTest"), dot = $("notifyDot");
+    on.hidden = true; test.hidden = true; dot.className = "dot";
+    if (sup === "ios-install") { txt.textContent = "On iPhone, add Ledger Admin to your Home Screen first (Share → Add to Home Screen), open it from there and turn notifications on."; return; }
+    if (sup === "denied") { txt.textContent = "Notifications are blocked for Ledger Admin. Allow them in your phone's Settings → Notifications."; return; }
+    if (sup === "unsupported") { txt.textContent = "This browser can't show notifications. Open this app now and then to check for requests."; return; }
+    txt.textContent = "Get a notification on this phone whenever someone new verifies their email and asks to use Ledger.";
+    on.hidden = false;
+    LedgerPush.hasRow(sb).then(function (yes) {
+      if (!yes) return;
+      dot.className = "dot on"; txt.textContent = "On for this phone. You'll be notified about every new request.";
+      on.hidden = true; test.hidden = false;
+    });
+  }
+  $("notifyOn").addEventListener("click", function () {
+    var b = this; b.disabled = true;
+    LedgerPush.subscribe(sb, me.id, "admin").then(function () { toast("Notifications on"); renderNotify(); })
+      .catch(function (e) {
+        var m = (e && e.message) || "";
+        toast(m === "denied" ? "Notifications are blocked. Allow them in Settings." : m === "dismissed" ? "Notifications weren't allowed" : "Couldn't turn on notifications. Try again.");
+        renderNotify();
+      }).then(function () { b.disabled = false; });
+  });
+  $("notifyTest").addEventListener("click", function () {
+    sb.rpc("send_test_notification", { p_app: "admin" }).then(function (r) {
+      toast(r.error ? "Couldn't send the test" : "Test sent. It should arrive in a few seconds.");
+    });
+  });
+
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && me && !$("console").hidden) { load().catch(function () {}); renderNotify(); } });
+
+  sb.auth.getSession().then(function (r) { return start(r.data && r.data.session); }).catch(function () { show("signin"); });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+})();
+</script>
+</body>
+</html>

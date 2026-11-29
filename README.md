@@ -52,6 +52,10 @@ Then in the app, one person picks **Create account → Start a new household** a
 
 Each person's entries show who added them. Receipt photos sync too. Without internet, the app keeps working and uploads changes when it's back online.
 
-## Who can create an account
+## Who can use the app (admin approval)
 
-After `setup.sql`, run `supabase/admin.sql` and make yourself admin (see the last lines of that file). From then on only invited emails can sign up. The admin manages the list in the app under **Settings → App access**: type an email, tap **Add**, then send that person the app link.
+After `setup.sql`, run `supabase/approval.sql` (replace `PROJECT_REF` in it), deploy the Edge Function in `supabase/functions/notify` with JWT verification off, and make yourself admin (last lines of that file).
+
+- Anyone can create an account and verify their email. They then see **Waiting for approval** and can turn on a notification for when they're approved.
+- Admins use **Ledger Admin** at `admin/` (add it to the Home Screen as its own app). It lists requests with **Approve** / **Decline**, and can send a notification for each new request.
+- Until approved, the database refuses every shared-data request from that account.

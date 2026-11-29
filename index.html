@@ -308,14 +308,9 @@ body.gated main, body.gated .fab, body.gated .tabbar, body.gated .appbar { visib
       <div id="accountBody" style="display:grid; gap:12px"></div>
     </div>
     <div class="card" id="adminCard" hidden>
-      <div class="card-head"><h2>App access</h2><span class="chip ok">Admin</span></div>
-      <p class="small muted" style="margin:0">Only these emails can create an account in Ledger. Add someone's email here, then send them the app link.</p>
-      <form id="allowForm" style="display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px">
-        <input class="input" id="allowEmail" type="email" inputmode="email" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="name@example.com" aria-label="Email to invite">
-        <button class="btn btn-primary" type="submit" id="allowAdd">Add</button>
-      </form>
-      <ul class="members" id="allowList"></ul>
-      <p class="small muted" style="margin:0">Removing an email stops new sign-ups with it. It doesn't delete an account that already exists.</p>
+      <div class="card-head"><h2>Admin</h2><span class="chip ok">Admin</span></div>
+      <p class="small muted" style="margin:0">New sign-ups wait for your approval. Approve them in the Ledger Admin app. Add it to your Home Screen as a separate app to get a notification for each new request.</p>
+      <a class="btn btn-primary" href="admin/" style="text-decoration:none">Open Ledger Admin</a>
     </div>
 
     <div class="card">
@@ -483,10 +478,31 @@ body.gated main, body.gated .fab, body.gated .tabbar, body.gated .appbar { visib
   </div>
 </div>
 
+<!-- Waiting for approval -->
+<div class="gate" id="waitScreen" hidden>
+  <div class="gate-inner">
+    <div class="brand"><img src="icons/icon-192.png" alt=""><div><h1>Ledger</h1><p>Shared expenses, budgets and receipts</p></div></div>
+    <div class="card">
+      <h2 id="waitTitle">Waiting for approval</h2>
+      <p class="small muted" id="waitText" style="margin:0"></p>
+      <p class="small" style="margin:0">Signed in as <b id="waitEmail"></b></p>
+      <p class="auth-msg err" id="waitNote" hidden></p>
+    </div>
+    <div class="card" id="waitNotifyCard">
+      <h2>Get notified</h2>
+      <p class="small muted" id="waitNotifyText" style="margin:0"></p>
+      <button class="btn btn-primary" type="button" id="waitNotify">Notify me when approved</button>
+    </div>
+    <button class="btn" type="button" id="waitCheck">Check again</button>
+    <button class="link-btn" type="button" id="waitSignOut">Sign out</button>
+  </div>
+</div>
+
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
+<script src="push.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -346,7 +346,11 @@
       // data on this phone belongs to someone else: clear it before showing anything
       if (owner && owner !== u.id) return wipeLocal().then(function () { return loadFromDB(); });
     }).then(function () { return metaSet("owner", u.id); })
-      .then(function () { return metaGet("household"); })
+      .then(function () { return checkAccess(); })
+      .then(function (ok) { if (ok) return continueToHousehold(); });
+  }
+  function continueToHousehold() {
+    return Promise.resolve().then(function () { return metaGet("household"); })
       .then(function (cached) {
         if (cached && cached.id) { state.household = cached; return metaGet("members").then(function (m) { state.members = m || []; }); }
       }).then(function () {
@@ -390,57 +394,92 @@
     loadAdmin();
   }
 
-  // ---------- admin: who may create an account ----------
+  // ---------- admin link (requests are handled in the separate admin app) ----------
   function loadAdmin() {
     if (!sb || !state.user || navigator.onLine === false) return Promise.resolve();
     return sb.rpc("is_admin").then(function (r) {
-      state.isAdmin = !r.error && r.data === true;
-      if (!state.isAdmin) { state.allowed = null; renderAdmin(); return; }
-      return sb.from("allowed_emails").select("email, note, added_at").order("added_at", { ascending: true }).then(check).then(function (rows) {
-        state.allowed = rows || []; renderAdmin();
-      });
-    }).catch(function () { renderAdmin(); });
+      state.isAdmin = !r.error && r.data === true; renderAdmin();
+    }).catch(function () {});
   }
   function renderAdmin() {
     var card = $("adminCard"); if (!card) return;
     card.hidden = !(state.isAdmin && state.tab === "settings");
-    if (card.hidden) return;
-    var list = $("allowList"); list.textContent = "";
-    if (!state.allowed) { list.appendChild(el("li", "small muted", "Loading…")); return; }
-    if (!state.allowed.length) { list.appendChild(el("li", "small muted", "No one is invited yet.")); return; }
-    var myEmail = (state.user.email || "").toLowerCase();
-    state.allowed.forEach(function (a) {
-      var li = el("li");
-      var left = el("span", "allow-email", a.email);
-      if (a.note) { left.appendChild(document.createTextNode(" ")); left.appendChild(el("span", "allow-note", "· " + a.note)); }
-      li.appendChild(left);
-      if (a.email === myEmail) { li.appendChild(el("span", "small muted", "you")); }
-      else {
-        var rm = el("button", "link-btn", "Remove"); rm.type = "button"; rm.style.color = "var(--over)";
-        rm.setAttribute("aria-label", "Remove " + a.email);
-        rm.addEventListener("click", function () {
-          if (!confirm("Remove " + a.email + "? They won't be able to create a new account. An existing account keeps working.")) return;
-          sb.from("allowed_emails").delete().eq("email", a.email).then(check).then(function () {
-            toast(a.email + " removed"); return loadAdmin();
-          }).catch(function () { toast("Couldn't remove it. Check your internet."); });
-        });
-        li.appendChild(rm);
+  }
+
+  // ---------- approval: new accounts wait until an admin approves them ----------
+  var accessChannel = null;
+  function checkAccess(note) {
+    return metaGet("access").then(function (cached) {
+      if (navigator.onLine === false) {
+        if (cached === "approved") return true;
+        showWait(cached || "pending", "You're offline. Connect to the internet to check your request."); return false;
       }
-      list.appendChild(li);
+      return sb.from("user_access").select("status").eq("user_id", state.user.id).maybeSingle().then(check).then(function (row) {
+        var st = row ? row.status : "pending";
+        metaSet("access", st);
+        if (st === "approved") { stopAccessWatch(); return true; }
+        showWait(st, note); return false;
+      }).catch(function () {
+        if (cached === "approved") return true;
+        showWait(cached || "pending", "Can't reach the server. Check your internet and tap Check again."); return false;
+      });
     });
   }
-  $("allowForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var email = $("allowEmail").value.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast("Enter a full email address"); return; }
-    if ((state.allowed || []).some(function (a) { return a.email === email; })) { toast("That email is already on the list"); return; }
-    $("allowAdd").disabled = true;
-    sb.from("allowed_emails").insert({ email: email }).then(check).then(function () {
-      $("allowEmail").value = ""; toast(email + " can now create an account"); return loadAdmin();
-    }).catch(function (err) {
-      toast(/duplicate/i.test((err && err.message) || "") ? "That email is already on the list" : "Couldn't add it. Check your internet.");
-    }).then(function () { $("allowAdd").disabled = false; });
+  function showWait(status, note) {
+    $("authScreen").hidden = true; $("hhScreen").hidden = true; $("waitScreen").hidden = false; document.body.classList.add("gated");
+    var rejected = status === "rejected";
+    $("waitTitle").textContent = rejected ? "Request not approved" : "Waiting for approval";
+    $("waitText").textContent = rejected
+      ? "Your request to use Ledger wasn't approved. If you think this is a mistake, contact the person who shared the app with you."
+      : "Your email is verified and your request has been sent. You can use Ledger as soon as it's approved.";
+    $("waitEmail").textContent = state.user ? state.user.email : "";
+    $("waitNote").textContent = note || ""; $("waitNote").hidden = !note;
+    $("waitNotifyCard").hidden = rejected;
+    renderWaitNotify();
+    watchAccess();
+  }
+  function renderWaitNotify() {
+    var sup = window.LedgerPush ? LedgerPush.support() : "unsupported";
+    var btn = $("waitNotify"), txt = $("waitNotifyText");
+    btn.hidden = sup !== "ok";
+    if (sup === "ios-install") txt.textContent = "To get a notification on iPhone, add Ledger to your Home Screen (Share → Add to Home Screen), open it from there, sign in and tap “Notify me”.";
+    else if (sup === "denied") txt.textContent = "Notifications are blocked for this app. Allow them in your phone's settings, or just open Ledger later to check.";
+    else if (sup === "unsupported") txt.textContent = "This browser can't show notifications. Open Ledger later to check if you're approved.";
+    else {
+      txt.textContent = "We'll send a notification to this phone as soon as you're approved.";
+      LedgerPush.hasRow(sb).then(function (on) {
+        if (on) { txt.textContent = "Notifications are on. We'll let you know on this phone when you're approved."; btn.hidden = true; }
+      });
+    }
+  }
+  function watchAccess() {
+    if (accessChannel || !sb || !state.user) return;
+    accessChannel = sb.channel("access-" + state.user.id)
+      .on("postgres_changes", { event: "*", schema: "public", table: "user_access", filter: "user_id=eq." + state.user.id }, function (p) {
+        if (p.new && p.new.status === "approved") afterApproved();
+        else if (p.new && p.new.status) showWait(p.new.status);
+      }).subscribe();
+  }
+  function stopAccessWatch() { if (accessChannel) { sb.removeChannel(accessChannel); accessChannel = null; } }
+  function afterApproved() {
+    stopAccessWatch(); metaSet("access", "approved");
+    $("waitScreen").hidden = true; toast("You're approved. Welcome to Ledger!");
+    continueToHousehold();
+  }
+  $("waitNotify").addEventListener("click", function () {
+    var btn = this; btn.disabled = true;
+    LedgerPush.subscribe(sb, state.user.id, "main").then(function () {
+      toast("Notifications on"); renderWaitNotify();
+    }).catch(function (e) {
+      var m = (e && e.message) || "";
+      toast(m === "denied" ? "Notifications are blocked. Allow them in your phone's settings." : m === "dismissed" ? "Notifications weren't allowed" : "Couldn't turn on notifications. Try again.");
+      renderWaitNotify();
+    }).then(function () { btn.disabled = false; });
   });
+  $("waitCheck").addEventListener("click", function () {
+    checkAccess().then(function (ok) { if (ok) afterApproved(); else toast("Still waiting for approval"); });
+  });
+  $("waitSignOut").addEventListener("click", signOut);
 
   // =====================================================================
   //  Date / money helpers
@@ -1173,10 +1212,10 @@
   //  Sign-in screens
   // =====================================================================
   var authMode = "signin";
-  function hideOverlays() { $("authScreen").hidden = true; $("hhScreen").hidden = true; document.body.classList.remove("gated"); }
+  function hideOverlays() { $("authScreen").hidden = true; $("hhScreen").hidden = true; $("waitScreen").hidden = true; document.body.classList.remove("gated"); }
   function showAuth(mode, msg) {
     authMode = mode || "signin";
-    $("hhScreen").hidden = true; $("authScreen").hidden = false; document.body.classList.add("gated");
+    $("hhScreen").hidden = true; $("waitScreen").hidden = true; $("authScreen").hidden = false; document.body.classList.add("gated");
     var titles = { signin: "Sign in", signup: "Create your account", reset: "Reset your password", newpass: "Choose a new password" };
     $("authHeading").textContent = titles[authMode];
     $("authTabs").hidden = authMode === "reset" || authMode === "newpass";
@@ -1198,7 +1237,7 @@
     if (/invalid login credentials/i.test(m)) return "Email or password is wrong.";
     if (/email not confirmed/i.test(m)) return "Confirm your email first: open the link we sent you, then sign in here.";
     if (/already registered|already been registered/i.test(m)) return "That email already has an account. Sign in instead.";
-    if (/not.invited|database error saving new user/i.test(m)) return "This email isn't invited yet. Ask the person who manages Ledger to add it, then try again.";
+    if (/waiting for approval/i.test(m)) return "Your account is still waiting for approval.";
     if (/password should be at least/i.test(m)) return "Use a password of at least 8 characters.";
     if (/rate limit|too many/i.test(m)) return "Too many tries. Wait a few minutes and try again.";
     if (/fetch|network/i.test(m)) return "Can't reach the server. Check your internet connection.";
@@ -1240,7 +1279,7 @@
   });
 
   function showHousehold(msg) {
-    $("authScreen").hidden = true; $("hhScreen").hidden = false; document.body.classList.add("gated");
+    $("authScreen").hidden = true; $("waitScreen").hidden = true; $("hhScreen").hidden = false; document.body.classList.add("gated");
     if (!$("hhMyName").value && state.user) {
       var guess = state.user.email.split("@")[0].replace(/[._\d]+/g, " ").trim();
       $("hhMyName").value = guess ? guess.charAt(0).toUpperCase() + guess.slice(1) : "";
@@ -1279,7 +1318,8 @@
     if (pending && !confirm(pending + " change" + (pending === 1 ? " hasn't" : "s haven't") + " uploaded yet and will be lost. Sign out anyway?")) return;
     if (!pending && !confirm("Sign out? Your shared ledger stays safe online; this phone's copy is cleared.")) return;
     if (channel) { sb.removeChannel(channel); channel = null; }
-    sb.auth.signOut().catch(function () {}).then(function () {
+    stopAccessWatch();
+    (window.LedgerPush ? LedgerPush.forget(sb) : Promise.resolve()).then(function () { return sb.auth.signOut(); }).catch(function () {}).then(function () {
       state.user = null; state.household = null; state.members = []; state.isAdmin = false; state.allowed = null;
       return wipeLocal();
     }).then(function () { state.month = periodKeyFor(todayISO()); state.tab = "overview"; render(); showAuth("signin"); setSync("off"); });
@@ -1330,7 +1370,11 @@
 
   window.addEventListener("online", function () { scheduleSync(200); if (state.user && !state.household) refreshMembership(); });
   window.addEventListener("offline", function () { if (cloudOn()) setSync("offline"); });
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") scheduleSync(200); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible") return;
+    scheduleSync(200);
+    if (state.user && !$("waitScreen").hidden) checkAccess().then(function (ok) { if (ok) afterApproved(); });
+  });
   setInterval(function () { if (document.visibilityState === "visible") scheduleSync(0); }, 60000);
 
   // Show the sign-in screen straight away when sync is set up, so nothing flashes before it
