@@ -59,3 +59,7 @@ After `setup.sql`, run `supabase/approval.sql` (replace `PROJECT_REF` in it), de
 - Anyone can create an account and verify their email. They then see **Waiting for approval** and can turn on a notification for when they're approved.
 - Admins use **Ledger Admin** at `admin/` (add it to the Home Screen as its own app). It lists requests with **Approve** / **Decline**, and can send a notification for each new request.
 - Until approved, the database refuses every shared-data request from that account.
+
+## Scan a receipt (free, on the phone)
+
+In **Add expense**, tap **Take photo** or **Gallery** under **Scan a receipt**. The app reads the receipt on the phone with Tesseract (bundled in `vendor/tesseract`, Apache-2.0 licence) and fills in the store, total, date, payment method and a likely category. Highlighted fields came from the receipt; check them before saving. The photo is attached automatically. The first scan downloads the reader (about 11 MB); after that it works offline. No photo or text is sent to any service.

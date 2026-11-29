@@ -1,12 +1,13 @@
 // Offline support: keeps the app's files on the phone so it opens without internet.
 // Bump VERSION whenever any app file changes, so phones pick up the update.
-const VERSION = "ledger-v11";
+const VERSION = "ledger-v12";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./app.js",
   "./push.js",
+  "./scan.js",
   "./fonts/plus-jakarta-sans.woff2",
   "./config.js",
   "./vendor/supabase.js",
@@ -23,7 +24,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== "ledger-scanner-v1").map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -48,6 +49,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // keep the receipt scanner's large files once downloaded, so scanning works offline
+  if (u.pathname.indexOf("/vendor/tesseract/") >= 0) {
+    event.respondWith(caches.open("ledger-scanner-v1").then((c) => c.match(req).then((hit) => hit || fetch(req).then((res) => {
+      if (res.ok) c.put(req, res.clone());
+      return res;
+    }))));
+    return;
+  }
   event.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
 });
 

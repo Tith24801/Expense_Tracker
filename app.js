@@ -1287,6 +1287,8 @@
     editing = exp || null; pending = undefined;
     var s = state.settings, p = state.prefs;
     $("sheetTitle").textContent = exp ? "Edit expense" : "New expense";
+    $("scanBox").hidden = !!exp || !window.LedgerScan; $("scanResult").hidden = true; $("scanProgress").hidden = true; $("scanButtons").hidden = false;
+    clearFilled(); scanMode = false;
     $("deleteBtn").hidden = !exp;
     $("formErr").textContent = "";
     $("curSym").textContent = curSymbol();
@@ -1342,6 +1344,8 @@
   function onPhotoPicked(input) {
     var file = input.files && input.files[0]; input.value = "";
     if (!file) return;
+    var wantScan = scanMode; scanMode = false;
+    if (wantScan) runScan(file);
     $("rInfo").textContent = "Processing photo…";
     processPhoto(file).then(function (r) {
       pending = r; setPreview(r.thumb, "Receipt attached · " + Math.max(1, Math.round(r.full.size / 1024)) + " KB");
@@ -1350,8 +1354,76 @@
       pending = { full: file, thumb: file }; setPreview(file, "Receipt attached (original file)");
     });
   }
-  $("rCamera").addEventListener("click", function () { $("camInput").click(); });
-  $("rGallery").addEventListener("click", function () { $("galInput").click(); });
+  $("rCamera").addEventListener("click", function () { scanMode = false; $("camInput").click(); });
+  $("rGallery").addEventListener("click", function () { scanMode = false; $("galInput").click(); });
+
+  // ---------- receipt scanning (on the phone, no online service) ----------
+  var scanMode = false, scanning = false;
+  $("scanCamera").addEventListener("click", function () { scanMode = true; $("camInput").click(); });
+  $("scanGallery").addEventListener("click", function () { scanMode = true; $("galInput").click(); });
+  function markFilled(id) {
+    var node = id === "fAmount" ? $("fAmount").parentNode : $(id);
+    node.classList.add("filled");
+    var clear = function () { node.classList.remove("filled"); };
+    if (id === "catChips") node.addEventListener("click", clear, { once: true });
+    else $(id).addEventListener("input", clear, { once: true });
+  }
+  function clearFilled() { document.querySelectorAll("#sheet .filled").forEach(function (n) { n.classList.remove("filled"); }); }
+  function scanProgress(status, p) {
+    var label = /core|initial|api/i.test(status) ? "Getting the scanner ready (first time takes longer)…"
+      : /traineddata|language/i.test(status) ? "Loading the reading model (first time only)…"
+      : "Reading the receipt… " + Math.round(p * 100) + "%";
+    $("scanStatus").textContent = label;
+    var base = /recogniz/i.test(status) ? 30 + p * 70 : p * 30;
+    $("scanBar").style.width = Math.max(4, Math.min(100, base)) + "%";
+  }
+  function runScan(file) {
+    if (!window.LedgerScan || scanning) return;
+    scanning = true;
+    $("scanButtons").hidden = true; $("scanResult").hidden = true; $("scanProgress").hidden = false;
+    $("scanStatus").textContent = "Starting the scanner…"; $("scanBar").style.width = "3%";
+    $("sheetSave").disabled = true;
+    var forSheet = editing; // ignore the result if the sheet was closed meanwhile
+    LedgerScan.scan(file, { today: todayISO(), categories: state.settings.categories }, scanProgress).then(function (r) {
+      if ($("sheetWrap").hidden || editing !== forSheet) return;
+      showScanResult(r);
+    }).catch(function () {
+      $("scanResult").textContent = "";
+      $("scanResult").appendChild(el("span", "warn", "The scanner couldn't start. The first scan needs an internet connection to load it (about 11 MB). Try again, or type the details in."));
+      $("scanResult").hidden = false;
+    }).then(function () {
+      scanning = false;
+      $("scanProgress").hidden = true; $("scanButtons").hidden = false; $("sheetSave").disabled = false;
+    });
+  }
+  function showScanResult(r) {
+    var box = $("scanResult"); box.textContent = "";
+    clearFilled();
+    var found = [];
+    if (r.total) { $("fAmount").value = r.total.toFixed(2); markFilled("fAmount"); found.push(money(r.total)); }
+    if (r.merchant && !$("fDesc").value.trim()) { $("fDesc").value = r.merchant; markFilled("fDesc"); found.unshift(r.merchant); }
+    if (r.date) { $("fDate").value = r.date; markFilled("fDate"); found.push(fmtDate(r.date, { day: "numeric", month: "short", year: "numeric" })); }
+    if (r.category) { selectedCat = r.category; renderChips(); markFilled("catChips"); found.push(r.category); }
+    if (r.method) { $("fMethod").value = r.method; markFilled("fMethod"); found.push(r.method); }
+    if (!r.total && !r.date && !r.merchant) {
+      box.appendChild(el("span", "warn", "Couldn't read this receipt. Try a flat, sharp photo in good light with the whole receipt in view, or type the details in."));
+    } else {
+      box.appendChild(el("span", "ok", "Found: " + found.join(" · ")));
+      var tips = [];
+      if (!r.total) tips.push("Couldn't find the total. Type the amount in.");
+      else if (!r.totalSure) tips.push("Couldn't see the word TOTAL, so this is a best guess. Check the amount.");
+      if (!r.date) tips.push("No date found, so today is used.");
+      if (!r.category) tips.push("Pick a category.");
+      tips.push("Highlighted fields came from the receipt. Check them, then save.");
+      tips.forEach(function (t) { box.appendChild(el("span", /best guess|Couldn't/.test(t) ? "warn" : "muted", t)); });
+    }
+    if (r.text) {
+      var det = el("details"); det.appendChild(el("summary", null, "Show what the scanner read"));
+      det.appendChild(el("pre", null, r.text)); box.appendChild(det);
+    }
+    box.hidden = false;
+    if (r.total) $("fAmount").focus();
+  }
   $("camInput").addEventListener("change", function () { onPhotoPicked(this); });
   $("galInput").addEventListener("change", function () { onPhotoPicked(this); });
   $("rRemove").addEventListener("click", function () { pending = null; setPreview(null); });
