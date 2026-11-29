@@ -1,10 +1,13 @@
 // Offline support: keeps the app's files on the phone so it opens without internet.
 // Bump VERSION whenever any app file changes, so phones pick up the update.
-const VERSION = "ledger-v2";
+const VERSION = "ledger-v3";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
+  "./app.js",
+  "./config.js",
+  "./vendor/supabase.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/maskable-512.png",

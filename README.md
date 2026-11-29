@@ -37,3 +37,17 @@ Your data lives only on that phone. Use **Settings → Back up** now and then an
 
 ## Updating the app later
 If the app files change, upload the new files to the same place and change the `VERSION` line at the top of `sw.js`, for example to `ledger-v2`. Phones pick up the update the next time the app is opened online.
+
+## Sign-in and sharing with your partner (Supabase)
+
+The app can sync one shared ledger between two or more phones, with each person signing in to their own account. It uses a free Supabase project.
+
+1. Create a free account at https://supabase.com and a **New project**. Note the database password; you won't need it in the app.
+2. Open **SQL Editor → New query**, paste everything from `supabase/setup.sql`, and tap **Run**.
+3. Open **Authentication → URL Configuration**. Set **Site URL** to the app's address, for example `https://tith24801.github.io/Expense_Tracker/`, and add the same address under **Redirect URLs**.
+4. Open **Project Settings → API**. Copy the **Project URL** and the **anon public** key into `config.js`.
+5. Change `VERSION` in `sw.js` so phones pick up the new config.
+
+Then in the app, one person picks **Create account → Start a new household** and shares the invite code from **Settings**. The other picks **Create account → Join your partner** and enters the code.
+
+Each person's entries show who added them. Receipt photos sync too. Without internet, the app keeps working and uploads changes when it's back online.
