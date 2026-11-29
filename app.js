@@ -1047,7 +1047,7 @@
     // ---- header ----
     var head = el("header", "p-head");
     var brand = el("div", "p-brand");
-    var logo = el("img"); logo.src = "icons/icon-192.png?v=2"; logo.alt = ""; brand.appendChild(logo);
+    var logo = el("img"); logo.src = "icons/icon-192.png?v=3"; logo.alt = ""; brand.appendChild(logo);
     var bt = el("div"); bt.appendChild(el("div", "p-brand-name", "Ledger")); bt.appendChild(el("div", "p-brand-sub", "Monthly statement")); brand.appendChild(bt);
     head.appendChild(brand);
     var meta = el("dl", "p-meta");
