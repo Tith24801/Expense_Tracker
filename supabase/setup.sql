@@ -77,6 +77,7 @@ create or replace function public.is_member(hh uuid) returns boolean
 language sql security definer stable set search_path = public as $$
   select exists (select 1 from household_members where household_id = hh and user_id = auth.uid());
 $$;
+grant execute on function public.is_member(uuid) to authenticated;
 
 -- ---------- row level security ----------
 alter table public.households enable row level security;
