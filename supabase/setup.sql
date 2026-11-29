@@ -63,6 +63,15 @@ drop trigger if exists settings_touch on public.household_settings;
 create trigger settings_touch before insert or update on public.household_settings
   for each row execute function public.touch_updated_at();
 
+-- Let signed-in app users reach these tables through the Data API.
+-- (Row level security below still decides which rows each person can see or change.)
+grant usage on schema public to authenticated;
+grant select, insert, update on public.households, public.household_members,
+  public.household_settings, public.expenses to authenticated;
+grant delete on public.household_members to authenticated;
+revoke all on public.households, public.household_members,
+  public.household_settings, public.expenses from anon;
+
 -- ---------- who belongs where ----------
 create or replace function public.is_member(hh uuid) returns boolean
 language sql security definer stable set search_path = public as $$
