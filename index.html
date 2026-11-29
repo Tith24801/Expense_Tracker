@@ -14,8 +14,8 @@
 <meta name="apple-mobile-web-app-title" content="Ledger">
 <link rel="preload" href="fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png?v=2" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <style>
 /* Ledger: emerald banking-app look. Gradient summary card on top, colour-coded categories,
    soft rounded cards, floating glass tab bar. Plus Jakarta Sans is bundled so it works offline. */
@@ -503,7 +503,7 @@ body.gated main, body.gated .fab, body.gated .tabbar, body.gated .appbar { visib
 <!-- Sign in -->
 <div class="gate" id="authScreen" hidden>
   <div class="gate-inner">
-    <div class="brand"><img src="icons/icon-192.png" alt=""><div><h1>Ledger</h1><p>Shared expenses, budgets and receipts</p></div></div>
+    <div class="brand"><img src="icons/icon-192.png?v=2" alt=""><div><h1>Ledger</h1><p>Shared expenses, budgets and receipts</p></div></div>
     <div class="seg" id="authTabs" role="tablist">
       <button type="button" data-mode="signin" role="tab" aria-selected="true">Sign in</button>
       <button type="button" data-mode="signup" role="tab" aria-selected="false">Create account</button>
@@ -526,7 +526,7 @@ body.gated main, body.gated .fab, body.gated .tabbar, body.gated .appbar { visib
 <!-- Household setup -->
 <div class="gate" id="hhScreen" hidden>
   <div class="gate-inner">
-    <div class="brand"><img src="icons/icon-192.png" alt=""><div><h1>Share your ledger</h1><p>One shared ledger for your household</p></div></div>
+    <div class="brand"><img src="icons/icon-192.png?v=2" alt=""><div><h1>Share your ledger</h1><p>One shared ledger for your household</p></div></div>
     <div class="field"><label for="hhMyName">Your name</label><input class="input" id="hhMyName" maxlength="30" autocomplete="given-name" placeholder="e.g. Tithi"></div>
     <p class="auth-msg err" id="hhMsg" hidden role="alert"></p>
     <div class="card">
@@ -549,7 +549,7 @@ body.gated main, body.gated .fab, body.gated .tabbar, body.gated .appbar { visib
 <!-- Waiting for approval -->
 <div class="gate" id="waitScreen" hidden>
   <div class="gate-inner">
-    <div class="brand"><img src="icons/icon-192.png" alt=""><div><h1>Ledger</h1><p>Shared expenses, budgets and receipts</p></div></div>
+    <div class="brand"><img src="icons/icon-192.png?v=2" alt=""><div><h1>Ledger</h1><p>Shared expenses, budgets and receipts</p></div></div>
     <div class="card">
       <h2 id="waitTitle">Waiting for approval</h2>
       <p class="small muted" id="waitText" style="margin:0"></p>
