@@ -220,6 +220,8 @@ svg.daily text { fill: var(--muted); font-family: var(--mono); font-size: 9px; }
 .members { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .members li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 34px; }
 .invite { display: grid; gap: 6px; background: var(--accent-soft); border-radius: 12px; padding: 12px; margin-top: 4px; }
+.allow-email { overflow-wrap: anywhere; min-width: 0; }
+.allow-note { color: var(--muted); font-size: 0.8rem; }
 .invite .code { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.12em; color: var(--accent); }
 
 /* Sign-in + household screens */
@@ -305,6 +307,17 @@ body.gated main, body.gated .fab, body.gated .tabbar, body.gated .appbar { visib
       <h2 id="accountTitle">Account &amp; sharing</h2>
       <div id="accountBody" style="display:grid; gap:12px"></div>
     </div>
+    <div class="card" id="adminCard" hidden>
+      <div class="card-head"><h2>App access</h2><span class="chip ok">Admin</span></div>
+      <p class="small muted" style="margin:0">Only these emails can create an account in Ledger. Add someone's email here, then send them the app link.</p>
+      <form id="allowForm" style="display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px">
+        <input class="input" id="allowEmail" type="email" inputmode="email" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="name@example.com" aria-label="Email to invite">
+        <button class="btn btn-primary" type="submit" id="allowAdd">Add</button>
+      </form>
+      <ul class="members" id="allowList"></ul>
+      <p class="small muted" style="margin:0">Removing an email stops new sign-ups with it. It doesn't delete an account that already exists.</p>
+    </div>
+
     <div class="card">
       <h2>Budget month</h2>
       <div class="set-row"><label for="startDay">Month starts on day</label><select class="select" id="startDay"></select></div>

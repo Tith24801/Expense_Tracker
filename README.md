@@ -51,3 +51,7 @@ The app can sync one shared ledger between two or more phones, with each person 
 Then in the app, one person picks **Create account → Start a new household** and shares the invite code from **Settings**. The other picks **Create account → Join your partner** and enters the code.
 
 Each person's entries show who added them. Receipt photos sync too. Without internet, the app keeps working and uploads changes when it's back online.
+
+## Who can create an account
+
+After `setup.sql`, run `supabase/admin.sql` and make yourself admin (see the last lines of that file). From then on only invited emails can sign up. The admin manages the list in the app under **Settings → App access**: type an email, tap **Add**, then send that person the app link.

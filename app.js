@@ -29,6 +29,7 @@
     user: null,              // {id, email}
     household: null,         // {id, name, invite_code}
     members: [],             // [{user_id, display_name}]
+    isAdmin: false, allowed: null,  // admin-only: list of emails allowed to sign up
     sync: "off",             // off | idle | syncing | offline | error
     syncError: ""
   };
@@ -386,7 +387,60 @@
     subscribeLive();
     render();
     scheduleSync(50);
+    loadAdmin();
   }
+
+  // ---------- admin: who may create an account ----------
+  function loadAdmin() {
+    if (!sb || !state.user || navigator.onLine === false) return Promise.resolve();
+    return sb.rpc("is_admin").then(function (r) {
+      state.isAdmin = !r.error && r.data === true;
+      if (!state.isAdmin) { state.allowed = null; renderAdmin(); return; }
+      return sb.from("allowed_emails").select("email, note, added_at").order("added_at", { ascending: true }).then(check).then(function (rows) {
+        state.allowed = rows || []; renderAdmin();
+      });
+    }).catch(function () { renderAdmin(); });
+  }
+  function renderAdmin() {
+    var card = $("adminCard"); if (!card) return;
+    card.hidden = !(state.isAdmin && state.tab === "settings");
+    if (card.hidden) return;
+    var list = $("allowList"); list.textContent = "";
+    if (!state.allowed) { list.appendChild(el("li", "small muted", "Loading…")); return; }
+    if (!state.allowed.length) { list.appendChild(el("li", "small muted", "No one is invited yet.")); return; }
+    var myEmail = (state.user.email || "").toLowerCase();
+    state.allowed.forEach(function (a) {
+      var li = el("li");
+      var left = el("span", "allow-email", a.email);
+      if (a.note) { left.appendChild(document.createTextNode(" ")); left.appendChild(el("span", "allow-note", "· " + a.note)); }
+      li.appendChild(left);
+      if (a.email === myEmail) { li.appendChild(el("span", "small muted", "you")); }
+      else {
+        var rm = el("button", "link-btn", "Remove"); rm.type = "button"; rm.style.color = "var(--over)";
+        rm.setAttribute("aria-label", "Remove " + a.email);
+        rm.addEventListener("click", function () {
+          if (!confirm("Remove " + a.email + "? They won't be able to create a new account. An existing account keeps working.")) return;
+          sb.from("allowed_emails").delete().eq("email", a.email).then(check).then(function () {
+            toast(a.email + " removed"); return loadAdmin();
+          }).catch(function () { toast("Couldn't remove it. Check your internet."); });
+        });
+        li.appendChild(rm);
+      }
+      list.appendChild(li);
+    });
+  }
+  $("allowForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = $("allowEmail").value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast("Enter a full email address"); return; }
+    if ((state.allowed || []).some(function (a) { return a.email === email; })) { toast("That email is already on the list"); return; }
+    $("allowAdd").disabled = true;
+    sb.from("allowed_emails").insert({ email: email }).then(check).then(function () {
+      $("allowEmail").value = ""; toast(email + " can now create an account"); return loadAdmin();
+    }).catch(function (err) {
+      toast(/duplicate/i.test((err && err.message) || "") ? "That email is already on the list" : "Couldn't add it. Check your internet.");
+    }).then(function () { $("allowAdd").disabled = false; });
+  });
 
   // =====================================================================
   //  Date / money helpers
@@ -693,6 +747,8 @@
   function renderSettings() {
     var s = state.settings;
     renderAccount();
+    renderAdmin();
+    if (state.isAdmin && !state.allowed) loadAdmin();
     var sdSel = $("startDay");
     if (!sdSel.options.length) for (var i = 1; i <= 28; i++) { var o = el("option", null, String(i)); o.value = String(i); sdSel.appendChild(o); }
     sdSel.value = String(sd());
@@ -1142,6 +1198,7 @@
     if (/invalid login credentials/i.test(m)) return "Email or password is wrong.";
     if (/email not confirmed/i.test(m)) return "Confirm your email first: open the link we sent you, then sign in here.";
     if (/already registered|already been registered/i.test(m)) return "That email already has an account. Sign in instead.";
+    if (/not.invited|database error saving new user/i.test(m)) return "This email isn't invited yet. Ask the person who manages Ledger to add it, then try again.";
     if (/password should be at least/i.test(m)) return "Use a password of at least 8 characters.";
     if (/rate limit|too many/i.test(m)) return "Too many tries. Wait a few minutes and try again.";
     if (/fetch|network/i.test(m)) return "Can't reach the server. Check your internet connection.";
@@ -1223,7 +1280,7 @@
     if (!pending && !confirm("Sign out? Your shared ledger stays safe online; this phone's copy is cleared.")) return;
     if (channel) { sb.removeChannel(channel); channel = null; }
     sb.auth.signOut().catch(function () {}).then(function () {
-      state.user = null; state.household = null; state.members = [];
+      state.user = null; state.household = null; state.members = []; state.isAdmin = false; state.allowed = null;
       return wipeLocal();
     }).then(function () { state.month = periodKeyFor(todayISO()); state.tab = "overview"; render(); showAuth("signin"); setSync("off"); });
   }
