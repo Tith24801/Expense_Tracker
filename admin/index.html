@@ -205,6 +205,7 @@ p { margin: 0; }
       list.appendChild(el("div", "empty", view === "pending" ? "No requests waiting. You'll get a notification when someone new signs up." : view === "approved" ? "No approved people yet." : "No declined requests."));
       return;
     }
+    if (view === "pending") list.appendChild(el("p", "small muted", "Approve only people you know. Sign-up doesn't prove someone owns the email address they typed."));
     shown.forEach(function (x) {
       var card = el("div", "req" + (x.status === "pending" ? " pending" : ""));
       var top = el("div", "req-top");

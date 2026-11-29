@@ -431,7 +431,7 @@
     $("waitTitle").textContent = rejected ? "Request not approved" : "Waiting for approval";
     $("waitText").textContent = rejected
       ? "Your request to use Ledger wasn't approved. If you think this is a mistake, contact the person who shared the app with you."
-      : "Your email is verified and your request has been sent. You can use Ledger as soon as it's approved.";
+      : "Your request has been sent to the admin. You can use Ledger as soon as it's approved.";
     $("waitEmail").textContent = state.user ? state.user.email : "";
     $("waitNote").textContent = note || ""; $("waitNote").hidden = !note;
     $("waitNotifyCard").hidden = rejected;
@@ -1239,6 +1239,7 @@
     if (/already registered|already been registered/i.test(m)) return "That email already has an account. Sign in instead.";
     if (/waiting for approval/i.test(m)) return "Your account is still waiting for approval.";
     if (/password should be at least/i.test(m)) return "Use a password of at least 8 characters.";
+    if (/email rate limit/i.test(m)) return "We couldn't send the email right now because too many were sent recently. Try again in about an hour.";
     if (/rate limit|too many/i.test(m)) return "Too many tries. Wait a few minutes and try again.";
     if (/fetch|network/i.test(m)) return "Can't reach the server. Check your internet connection.";
     return m || "Something went wrong. Try again.";
