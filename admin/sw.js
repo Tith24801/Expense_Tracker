@@ -1,9 +1,9 @@
 // Ledger Admin: offline shell + notifications. Bump VERSION when admin files change.
-const VERSION = "ledger-admin-v2";
+const VERSION = "ledger-admin-v4";
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icons/admin-192.png", "./icons/admin-512.png", "./icons/admin-maskable-512.png", "./icons/admin-apple-touch-icon.png",
-  "../vendor/supabase.js", "../config.js", "../push.js"
+  "../vendor/supabase.js", "../config.js", "../push.js", "../fonts/plus-jakarta-sans.woff2"
 ];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {

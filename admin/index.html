@@ -15,17 +15,24 @@
 <link rel="apple-touch-icon" href="icons/admin-apple-touch-icon.png">
 <style>
 /* Admin console: a dark, compact queue so it reads as a different app from Ledger itself. */
+@font-face {
+  font-family: "Jakarta"; src: url("../fonts/plus-jakarta-sans.woff2") format("woff2");
+  font-weight: 200 800; font-style: normal; font-display: swap;
+}
 :root {
-  --bg: #0e1412; --surface: #161f1b; --surface-2: #1c2722; --line: #2a3832;
+  --bg: #090e0c; --surface: #121916; --surface-2: #19221e; --line: #24302a;
   --ink: #e4ede9; --muted: #95a69e; --accent: #4cbc8f; --accent-ink: #0b1a14; --accent-soft: #1d3a2f;
   --warn: #e0a54a; --warn-soft: #3a2e18; --over: #ef7a6c; --over-soft: #42221f;
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+  --font: "Jakarta", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; min-height: 100%; }
-body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.45; }
+body {
+  color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1;
+  background: radial-gradient(120% 50% at 50% -10%, #12352a 0%, var(--bg) 60%) fixed, var(--bg);
+}
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -36,32 +43,38 @@ button { cursor: pointer; }
 }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.brand img { width: 44px; height: 44px; border-radius: 11px; }
-.brand h1 { margin: 0; font-size: 1.3rem; }
+.brand img { width: 50px; height: 50px; border-radius: 14px; box-shadow: 0 10px 24px rgba(0,0,0,.4); }
+.brand h1 { margin: 0; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
 .brand p { margin: 0; color: var(--muted); font-size: 0.82rem; overflow-wrap: anywhere; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 10px; }
-.card h2 { margin: 0; font-size: 1rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 18px; display: grid; gap: 12px; }
+.card h2 { margin: 0; font-size: 1.02rem; font-weight: 800; display: flex; align-items: center; }
 .small { font-size: 0.85rem; } .muted { color: var(--muted); }
 p { margin: 0; }
-.btn { height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 600; }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn-danger { background: transparent; border-color: var(--over); color: var(--over); }
+.btn { height: 46px; padding: 0 18px; border-radius: 14px; border: none; background: var(--surface-2); font-weight: 700; }
+.btn:active { transform: scale(0.98); }
+.btn-primary { background: linear-gradient(150deg, #3ccf93, #1f9e6c); color: var(--accent-ink); box-shadow: 0 8px 20px rgba(60, 207, 147, 0.18); }
+.btn-danger { background: var(--over-soft); color: var(--over); }
 .btn-sm { height: 38px; padding: 0 14px; }
 .link-btn { border: none; background: none; color: var(--accent); font-weight: 600; padding: 8px 4px; }
-.input { height: 48px; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); padding: 0 12px; }
+.input { height: 50px; width: 100%; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface-2); padding: 0 12px; outline: none; }
+.input:focus { border-color: var(--accent); }
 .field { display: grid; gap: 6px; } .field label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
 .msg { font-size: 0.9rem; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); }
 .msg.err { background: var(--over-soft); color: var(--over); }
-.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
-.seg button { height: 40px; border: none; background: none; border-radius: 9px; font-weight: 600; color: var(--muted); font-size: 0.9rem; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 4px; }
+.seg button { height: 42px; border: none; background: none; border-radius: 12px; font-weight: 700; color: var(--muted); font-size: 0.88rem; }
 .seg button[aria-selected="true"] { background: var(--surface-2); color: var(--ink); }
-.count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--warn); color: #1a1205; font-size: 0.75rem; line-height: 20px; }
+.count { display: inline-block; font-weight: 800; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--warn); color: #1a1205; font-size: 0.75rem; line-height: 20px; }
 .list { display: grid; gap: 8px; }
-.req { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
-.req.pending { border-left: 4px solid var(--warn); }
-.req-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
-.req-email { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
-.req-when { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.req { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: grid; gap: 12px; }
+.req.pending { border-color: rgba(224, 165, 74, 0.45); box-shadow: 0 0 0 1px rgba(224, 165, 74, 0.15), 0 12px 30px rgba(0,0,0,.25); }
+.req-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.req-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.avatar { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; background: var(--accent-soft); color: var(--accent); }
+.req.pending .avatar { background: var(--warn-soft); color: var(--warn); }
+.req-text { display: grid; min-width: 0; }
+.req-email { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.req-when { color: var(--muted); font-size: 0.8rem; }
 .req-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .req-actions .btn { flex: 1 1 auto; }
 .chip { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; justify-self: start; }
@@ -209,8 +222,14 @@ p { margin: 0; }
     shown.forEach(function (x) {
       var card = el("div", "req" + (x.status === "pending" ? " pending" : ""));
       var top = el("div", "req-top");
-      top.appendChild(el("span", "req-email", x.email + (me && x.user_id === me.id ? " (you)" : "")));
-      top.appendChild(el("span", "req-when", x.status === "pending" ? "asked " + ago(x.requested_at) : x.decided_at ? ago(x.decided_at) : ""));
+      var who = el("div", "req-who");
+      who.appendChild(el("span", "avatar", (x.email || "?").charAt(0).toUpperCase()));
+      var txt = el("div", "req-text");
+      txt.appendChild(el("span", "req-email", x.email + (me && x.user_id === me.id ? " (you)" : "")));
+      var when = x.status === "pending" ? "Asked " + ago(x.requested_at) : x.decided_at ? (x.status === "approved" ? "Approved " : "Declined ") + ago(x.decided_at) : "";
+      if (when) txt.appendChild(el("span", "req-when", when));
+      who.appendChild(txt);
+      top.appendChild(who);
       card.appendChild(top);
       if (me && x.user_id === me.id) { card.appendChild(el("span", "chip ok", "Admin")); list.appendChild(card); return; }
       var act = el("div", "req-actions");

@@ -531,6 +531,13 @@
     return m ? m.display_name : "Partner";
   }
   function shared() { return cloudOn() && state.members.length > 1; }
+  // each category gets its own colour (a hue), used for its icon tile and budget bar
+  var HUES = [152, 24, 340, 208, 42, 268, 190, 0, 96, 228, 316, 60];
+  function catHue(c) {
+    var i = state.settings.categories.indexOf(c);
+    if (i < 0) { i = 0; for (var k = 0; k < String(c).length; k++) i = (i * 31 + String(c).charCodeAt(k)) >>> 0; }
+    return HUES[i % HUES.length];
+  }
 
   var toastTimer;
   function toast(msg) {
@@ -589,6 +596,7 @@
     $("periodSub").textContent = isCurrent ? "This month · day " + (dayIndex(t, key) + 1) + " of " + daysIn(key) : periodYear(key);
 
     $("periodNav").hidden = state.tab === "settings";
+    $("fab").hidden = state.tab === "settings";
     $("settingsTitle").hidden = state.tab !== "settings";
     ["overview", "entries", "settings"].forEach(function (n) {
       var pane = $("tab-" + n); pane.hidden = state.tab !== n; if (!pane.hidden) pane.style.display = "grid";
@@ -671,6 +679,8 @@
     cats.forEach(function (c) {
       var sp = byCat[c] || 0, b = +s.budgets[c] || 0;
       var row = el("div", "cat"), top = el("div", "cat-top");
+      row.style.setProperty("--h", catHue(c));
+      row.appendChild(el("span", "cat-ico", c.charAt(0).toUpperCase()));
       var lft = el("span", "cat-left");
       lft.appendChild(el("span", "cat-name", c));
       if (b > 0 && sp > 0) {
@@ -758,7 +768,8 @@
       g.appendChild(head);
       groups[date].forEach(function (e) {
         var row = el("button", "entry"); row.type = "button";
-        var th = el("span", "thumb", (e.category || "?").charAt(0));
+        var th = el("span", "thumb", (e.category || "?").charAt(0).toUpperCase());
+        th.style.setProperty("--h", catHue(e.category));
         if (e.hasReceipt) thumbUrl(e.id).then(function (u) { if (u) { th.textContent = ""; var im = el("img"); im.alt = ""; im.src = u; th.appendChild(im); } });
         row.appendChild(th);
         var main = el("span", "entry-main");
@@ -988,7 +999,8 @@
     var cats = state.settings.categories.slice();
     if (selectedCat && cats.indexOf(selectedCat) < 0) cats.push(selectedCat);
     cats.forEach(function (c) {
-      var b = el("button", "pill", c); b.type = "button"; b.setAttribute("role", "radio");
+      var b = el("button", "pill cat-pill", c); b.type = "button"; b.setAttribute("role", "radio");
+      b.style.setProperty("--h", catHue(c));
       b.setAttribute("aria-checked", String(c === selectedCat)); b.setAttribute("aria-pressed", String(c === selectedCat));
       b.addEventListener("click", function () { selectedCat = c; renderChips(); });
       box.appendChild(b);
