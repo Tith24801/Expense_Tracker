@@ -1,6 +1,6 @@
 // Offline support: keeps the app's files on the phone so it opens without internet.
 // Bump VERSION whenever any app file changes, so phones pick up the update.
-const VERSION = "ledger-v3";
+const VERSION = "ledger-v4";
 const ASSETS = [
   "./",
   "./index.html",
