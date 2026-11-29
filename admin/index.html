@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ledger Admin</title>
 <meta name="google" content="notranslate">
-<meta name="theme-color" content="#16201c">
+<meta name="theme-color" content="#090b11">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,8 +20,8 @@
   font-weight: 200 800; font-style: normal; font-display: swap;
 }
 :root {
-  --bg: #090e0c; --surface: #121916; --surface-2: #19221e; --line: #24302a;
-  --ink: #e4ede9; --muted: #95a69e; --accent: #4cbc8f; --accent-ink: #0b1a14; --accent-soft: #1d3a2f;
+  --bg: #090b11; --surface: #121620; --surface-2: #191e2b; --line: #242b3a;
+  --ink: #e7eaf1; --muted: #98a1b3; --accent: #6d8fff; --accent-ink: #0a1022; --accent-soft: #1a2445; --good: #3dd68c; --good-soft: #10291e;
   --warn: #e0a54a; --warn-soft: #3a2e18; --over: #ef7a6c; --over-soft: #42221f;
   --font: "Jakarta", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
@@ -31,7 +31,7 @@
 html, body { margin: 0; min-height: 100%; }
 body {
   color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1;
-  background: radial-gradient(120% 50% at 50% -10%, #12352a 0%, var(--bg) 60%) fixed, var(--bg);
+  background: radial-gradient(120% 50% at 50% -10%, #17213f 0%, var(--bg) 60%) fixed, var(--bg);
 }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -52,7 +52,7 @@ button { cursor: pointer; }
 p { margin: 0; }
 .btn { height: 46px; padding: 0 18px; border-radius: 14px; border: none; background: var(--surface-2); font-weight: 700; }
 .btn:active { transform: scale(0.98); }
-.btn-primary { background: linear-gradient(150deg, #3ccf93, #1f9e6c); color: var(--accent-ink); box-shadow: 0 8px 20px rgba(60, 207, 147, 0.18); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 8px 20px rgba(109, 143, 255, 0.22); }
 .btn-danger { background: var(--over-soft); color: var(--over); }
 .btn-sm { height: 38px; padding: 0 14px; }
 .link-btn { border: none; background: none; color: var(--accent); font-weight: 600; padding: 8px 4px; }
@@ -84,7 +84,7 @@ p { margin: 0; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); z-index: 40;
   background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 0.9rem; font-weight: 600; max-width: calc(100% - 32px); }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: var(--muted); margin-right: 6px; }
-.dot.on { background: var(--accent); }
+.dot.on { background: var(--good); }
 </style>
 </head>
 <body>

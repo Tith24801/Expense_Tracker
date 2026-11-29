@@ -484,7 +484,9 @@
   // =====================================================================
   //  Date / money helpers
   // =====================================================================
-  function LOC() { return state.settings.currency === "INR" ? "en-IN" : "en-US"; } // always English, whatever the phone language
+  // always English whatever the phone language; local English so CAD shows "$", INR shows lakh grouping
+  var LOCALES = { INR: "en-IN", CAD: "en-CA", GBP: "en-GB", EUR: "en-IE", AUD: "en-AU", NZD: "en-NZ", SGD: "en-SG", ZAR: "en-ZA", AED: "en-AE" };
+  function LOC() { return LOCALES[state.settings.currency] || "en-US"; }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function todayISO() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function shiftMonth(key, n) { var p = key.split("-"); var d = new Date(+p[0], +p[1] - 1 + n, 1); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
@@ -698,6 +700,7 @@
 
     renderChart(items, key, avg, isCurrent ? daysSoFar : 0);
     renderInstallCard();
+    renderStmtCard();
   }
 
   function renderChart(items, key, avg, todayIdx) {
@@ -926,6 +929,327 @@
   }
 
   // =====================================================================
+  //  Monthly statement (invoice-style summary of one budget month)
+  // =====================================================================
+  var stmtKey = null;
+  function realName(id) {
+    var m = state.members.find(function (x) { return x.user_id === id; });
+    return m ? m.display_name : (state.user && id === state.user.id ? "Me" : "Partner");
+  }
+  function pct(n) { return (n >= 0 ? "" : "−") + Math.round(Math.abs(n) * 100) + "%"; }
+  function fullDate(s) { return fmtDate(s, { day: "numeric", month: "short", year: "numeric" }); }
+  function weekday(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).getDay(); }
+
+  // Everything the statement shows, worked out once
+  function statementData(key) {
+    var all = live(), s = state.settings;
+    var items = all.filter(function (e) { return inPeriod(e.date, key); })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.createdAt || 0) - (b.createdAt || 0); });
+    var prevKey = shiftMonth(key, -1);
+    var prevItems = all.filter(function (e) { return inPeriod(e.date, prevKey); });
+    var t = todayISO(), isCurrent = inPeriod(t, key), isFuture = pStart(key) > t;
+    var days = daysIn(key), elapsed = isCurrent ? dayIndex(t, key) + 1 : (isFuture ? 0 : days);
+    var total = sum(items), prevTotal = sum(prevItems);
+    // for a month still running, compare with the same number of days last month
+    var prevSame = isCurrent ? sum(prevItems.filter(function (e) { return dayIndex(e.date, prevKey) < elapsed; })) : prevTotal;
+    var budget = s.categories.reduce(function (a, c) { return a + (+s.budgets[c] || 0); }, 0);
+
+    var cats = {};
+    items.forEach(function (e) { cats[e.category] = (cats[e.category] || 0) + (+e.amount || 0); });
+    var catRows = s.categories.concat(Object.keys(cats).filter(function (c) { return s.categories.indexOf(c) < 0; }))
+      .map(function (c) { return { name: c, spent: cats[c] || 0, budget: +s.budgets[c] || 0 }; })
+      .filter(function (r) { return r.spent > 0 || r.budget > 0; })
+      .sort(function (a, b) { return b.spent - a.spent || b.budget - a.budget; });
+
+    function groupBy(fn) {
+      var g = {};
+      items.forEach(function (e) { var k = fn(e) || "Other"; g[k] = g[k] || { name: k, total: 0, count: 0 }; g[k].total += +e.amount || 0; g[k].count++; });
+      return Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return b.total - a.total; });
+    }
+    var byDay = {};
+    items.forEach(function (e) { byDay[e.date] = (byDay[e.date] || 0) + (+e.amount || 0); });
+    var busiest = Object.keys(byDay).sort(function (a, b) { return byDay[b] - byDay[a]; })[0];
+
+    return {
+      key: key, items: items, prevKey: prevKey, prevItems: prevItems, isCurrent: isCurrent, isFuture: isFuture,
+      days: days, elapsed: elapsed, total: total, prevTotal: prevTotal, prevSame: prevSame, budget: budget,
+      catRows: catRows,
+      byPerson: shared() ? groupBy(function (e) { return realName(e.createdBy); }) : [],
+      byMethod: groupBy(function (e) { return e.method; }),
+      top: items.slice().sort(function (a, b) { return b.amount - a.amount; }).slice(0, 5),
+      busiest: busiest ? { date: busiest, total: byDay[busiest] } : null,
+      receipts: items.filter(function (e) { return e.hasReceipt; }).length
+    };
+  }
+
+  // Plain-language observations, most useful first
+  function statementInsights(d) {
+    var out = [];
+    if (!d.items.length) return [{ tone: "info", text: d.isFuture ? "This budget month hasn't started yet." : "No expenses were recorded in this budget month." }];
+    if (d.prevSame > 0) {
+      var ch = (d.total - d.prevSame) / d.prevSame;
+      if (Math.abs(ch) >= 0.02) out.push({ tone: ch > 0 ? "warn" : "good",
+        text: "You spent " + pct(Math.abs(ch)) + (ch > 0 ? " more" : " less") + " than " + periodLabel(d.prevKey) + (d.isCurrent ? " at the same point (" + money(d.prevSame) + ")." : " (" + money(d.prevTotal) + ")."), score: 9 });
+      else out.push({ tone: "info", text: "Spending is about the same as " + periodLabel(d.prevKey) + ".", score: 4 });
+    }
+    if (d.isCurrent && d.elapsed > 2 && d.budget > 0) {
+      var pace = d.total / d.elapsed * d.days;
+      out.push({ tone: pace > d.budget ? "warn" : "good", score: 8,
+        text: "At this pace you'll spend about " + money(pace) + " by " + fmtDate(addDays(pNext(d.key), -1), { day: "numeric", month: "short" }) +
+          (pace > d.budget ? ", " + money(pace - d.budget) + " over budget." : ", within your " + money(d.budget) + " budget.") });
+    }
+    var over = d.catRows.filter(function (r) { return r.budget > 0 && r.spent > r.budget; });
+    if (over.length) out.push({ tone: "warn", score: 10, text: over.map(function (r) { return r.name + " went over by " + money(r.spent - r.budget); }).join("; ") + "." });
+    else if (d.budget > 0 && !d.isCurrent) out.push({ tone: "good", score: 7, text: "Every category stayed within its budget." });
+    var near = d.catRows.filter(function (r) { return r.budget > 0 && r.spent <= r.budget && r.spent >= 0.85 * r.budget; });
+    if (near.length && d.isCurrent) out.push({ tone: "warn", score: 6, text: near.map(function (r) { return r.name; }).join(", ") + (near.length === 1 ? " has" : " have") + " used " + (near.length === 1 ? Math.round(near[0].spent / near[0].budget * 100) + "% of its" : "over 85% of their") + " budget." });
+    var unbudgeted = d.catRows.filter(function (r) { return r.budget === 0 && r.spent > 0; });
+    if (unbudgeted.length) out.push({ tone: "info", score: 5, text: money(sum(unbudgeted.map(function (r) { return { amount: r.spent }; }))) + " went to categories with no budget (" + unbudgeted.map(function (r) { return r.name; }).join(", ") + ")." });
+    if (d.catRows[0] && d.total > 0) {
+      var share = d.catRows[0].spent / d.total;
+      if (share >= 0.4) out.push({ tone: "info", score: 6, text: d.catRows[0].name + " made up " + Math.round(share * 100) + "% of all spending." });
+    }
+    if (d.top[0] && d.items.length > 2) out.push({ tone: "info", score: 4, text: "Largest expense: " + (d.top[0].desc || d.top[0].category) + ", " + money(d.top[0].amount) + " on " + fmtDate(d.top[0].date, { day: "numeric", month: "short" }) + "." });
+    var busiestIsTop = d.busiest && d.top[0] && d.busiest.date === d.top[0].date && d.top[0].amount >= 0.8 * d.busiest.total;
+    if (d.busiest && d.items.length > 3 && !busiestIsTop) out.push({ tone: "info", score: 3, text: "Busiest day was " + fmtDate(d.busiest.date, { weekday: "long", day: "numeric", month: "short" }) + " with " + money(d.busiest.total) + "." });
+    var wkItems = d.items.filter(function (e) { var w = weekday(e.date); return w === 0 || w === 6; });
+    var wk = sum(wkItems), wkMax = Math.max.apply(null, wkItems.map(function (e) { return +e.amount || 0; }).concat([0]));
+    if (d.total > 0 && d.items.length >= 6 && wk / d.total >= 0.45 && wkMax < 0.5 * wk && wkItems.length >= 3) out.push({ tone: "info", score: 3, text: Math.round(wk / d.total * 100) + "% of spending happened on weekends." });
+    if (d.byPerson.length > 1) out.push({ tone: "info", score: 5, text: d.byPerson.map(function (p) { return p.name + " " + money(p.total) + " (" + Math.round(p.total / d.total * 100) + "%)"; }).join(" · ") });
+    if (d.items.length >= 3) {
+      var r = d.receipts / d.items.length;
+      out.push({ tone: r >= 0.8 ? "good" : "info", score: 2, text: d.receipts + " of " + d.items.length + " expenses " + (d.receipts === 1 ? "has" : "have") + " a receipt photo" + (r < 0.5 ? ". Add receipts so the statement is easier to check." : ".") });
+    }
+    return out.sort(function (a, b) { return (b.score || 0) - (a.score || 0); }).slice(0, 6);
+  }
+
+  function tbl(headers, rows, cls) {
+    var wrap = el("div", "p-tablewrap"), t = el("table", "p-table" + (cls ? " " + cls : ""));
+    var thead = el("thead"), tr = el("tr");
+    headers.forEach(function (h) { var th = el("th", h.cls || "", h.label); tr.appendChild(th); });
+    thead.appendChild(tr); t.appendChild(thead);
+    var tb = el("tbody");
+    rows.forEach(function (r) { tb.appendChild(r); });
+    t.appendChild(tb); wrap.appendChild(t); return { wrap: wrap, table: t };
+  }
+  function td(text, cls) { return el("td", cls || "", text); }
+  function section(title, note) {
+    var s = el("section", "p-sec");
+    var h = el("div", "p-sec-head"); h.appendChild(el("h3", null, title)); if (note) h.appendChild(el("span", null, note));
+    s.appendChild(h); return s;
+  }
+
+  function renderStatement(key) {
+    var d = statementData(key), s = state.settings, paper = $("stmtPaper");
+    paper.textContent = "";
+    $("stmtBarSub").textContent = periodLabel(key) + ", " + periodYear(key);
+
+    // ---- header ----
+    var head = el("header", "p-head");
+    var brand = el("div", "p-brand");
+    var logo = el("img"); logo.src = "icons/icon-192.png?v=2"; logo.alt = ""; brand.appendChild(logo);
+    var bt = el("div"); bt.appendChild(el("div", "p-brand-name", "Ledger")); bt.appendChild(el("div", "p-brand-sub", "Monthly statement")); brand.appendChild(bt);
+    head.appendChild(brand);
+    var meta = el("dl", "p-meta");
+    function mrow(k, v, cls) { meta.appendChild(el("dt", null, k)); var dd = el("dd", cls || null); if (typeof v === "string") dd.textContent = v; else dd.appendChild(v); meta.appendChild(dd); }
+    mrow("Statement", "LG-" + key.replace("-", ""));
+    mrow("Period", fullDate(pStart(key)) + " – " + fullDate(addDays(pNext(key), -1)));
+    mrow("Issued", fullDate(todayISO()));
+    var st = el("span", "p-status " + (d.isCurrent ? "open" : d.isFuture ? "future" : "closed"),
+      d.isCurrent ? "In progress · day " + d.elapsed + " of " + d.days : d.isFuture ? "Not started" : "Closed");
+    mrow("Status", st);
+    head.appendChild(meta);
+    paper.appendChild(head);
+
+    var bill = el("div", "p-bill");
+    var b1 = el("div"); b1.appendChild(el("div", "p-k", "Prepared for"));
+    b1.appendChild(el("div", "p-v", (state.household && state.household.name) || "My ledger"));
+    if (state.members.length) b1.appendChild(el("div", "p-k2", state.members.map(function (m) { return m.display_name; }).join(" & ")));
+    var b2 = el("div"); b2.style.textAlign = "right"; b2.appendChild(el("div", "p-k", "Currency")); b2.appendChild(el("div", "p-v", s.currency));
+    b2.appendChild(el("div", "p-k2", d.items.length + (d.items.length === 1 ? " transaction" : " transactions")));
+    bill.appendChild(b1); bill.appendChild(b2); paper.appendChild(bill);
+
+    // ---- total band ----
+    var band = el("div", "p-band");
+    var left = el("div", "p-band-main");
+    left.appendChild(el("div", "p-k", d.isCurrent ? "Spent so far" : "Total spent"));
+    left.appendChild(el("div", "p-total", money(d.total)));
+    if (d.budget > 0) {
+      var pr = d.total / d.budget;
+      var bar = el("div", "p-bar" + (pr > 1 ? " over" : pr >= 0.85 ? " warn" : "")); var fill = el("i"); fill.style.width = Math.min(100, pr * 100) + "%"; bar.appendChild(fill);
+      left.appendChild(bar);
+      left.appendChild(el("div", "p-k2", Math.round(pr * 100) + "% of " + money(d.budget) + " budget"));
+    }
+    band.appendChild(left);
+    var grid = el("div", "p-band-grid");
+    function cell(k, v, cls) { var c = el("div", "p-cell"); c.appendChild(el("div", "p-k", k)); c.appendChild(el("div", "p-v " + (cls || ""), v)); grid.appendChild(c); }
+    var rem = d.budget - d.total;
+    if (d.budget > 0) cell(rem >= 0 ? "Remaining" : "Over budget", money(Math.abs(rem)), rem >= 0 ? "good" : "bad");
+    cell("Daily average", money(d.elapsed ? d.total / d.elapsed : 0));
+    if (d.prevSame > 0) { var ch = (d.total - d.prevSame) / d.prevSame; cell("vs " + fmtDate(pStart(d.prevKey), { month: "short" }), (ch >= 0 ? "+" : "−") + Math.round(Math.abs(ch) * 100) + "%", ch > 0 ? "bad" : "good"); }
+    else cell("Previous month", d.prevTotal ? money(d.prevTotal) : "—");
+    cell("Receipts", d.receipts + " / " + d.items.length);
+    band.appendChild(grid);
+    paper.appendChild(band);
+
+    // ---- highlights ----
+    var ins = statementInsights(d);
+    var hs = section("Highlights");
+    var ul = el("ul", "p-insights");
+    ins.forEach(function (i) { var li = el("li", "p-ins " + i.tone); li.appendChild(el("span", "p-dot")); li.appendChild(el("span", null, i.text)); ul.appendChild(li); });
+    hs.appendChild(ul); paper.appendChild(hs);
+
+    if (!d.items.length) { paper.appendChild(footer(d)); return d; }
+
+    // ---- categories ----
+    var cs = section("Spending by category", d.budget ? "Budget " + money(d.budget) : "");
+    var rows = d.catRows.map(function (r) {
+      var tr = el("tr"); tr.style.setProperty("--h", catHue(r.name));
+      var c1 = el("td", "p-catcell"); c1.appendChild(el("span", "p-catdot")); c1.appendChild(el("span", null, r.name));
+      var share = d.total ? r.spent / d.total : 0;
+      var sb = el("div", "p-share"); var si = el("i"); si.style.width = Math.max(share > 0 ? 3 : 0, share * 100) + "%"; sb.appendChild(si);
+      c1.appendChild(sb);
+      tr.appendChild(c1);
+      tr.appendChild(td(money(r.spent), "num r"));
+      tr.appendChild(td(r.budget ? money(r.budget) : "—", "num r muted hide-sm"));
+      var stc = el("td", "r"), chip;
+      if (!r.budget) chip = el("span", "p-chip none", r.spent ? "No budget" : "—");
+      else if (r.spent > r.budget) chip = el("span", "p-chip over", "Over " + money(r.spent - r.budget));
+      else chip = el("span", "p-chip " + (r.spent >= 0.85 * r.budget ? "warn" : "ok"), Math.round(r.spent / r.budget * 100) + "%");
+      stc.appendChild(chip); tr.appendChild(stc);
+      return tr;
+    });
+    var ct = tbl([{ label: "Category" }, { label: "Spent", cls: "r" }, { label: "Budget", cls: "r hide-sm" }, { label: "Status", cls: "r" }], rows);
+    var tf = el("tfoot"), ftr = el("tr");
+    ftr.appendChild(td("Total")); ftr.appendChild(td(money(d.total), "num r")); ftr.appendChild(td(d.budget ? money(d.budget) : "—", "num r hide-sm")); ftr.appendChild(td(d.budget ? Math.round(d.total / d.budget * 100) + "%" : "", "r"));
+    tf.appendChild(ftr); ct.table.appendChild(tf);
+    cs.appendChild(ct.wrap); paper.appendChild(cs);
+
+    // ---- who + how ----
+    var two = el("div", "p-two");
+    function mini(title, list) {
+      var sec = section(title);
+      var t = tbl([{ label: title === "Paid by" ? "Person" : "Method" }, { label: "Count", cls: "r" }, { label: "Amount", cls: "r" }],
+        list.map(function (g) { var tr = el("tr"); tr.appendChild(td(g.name)); tr.appendChild(td(String(g.count), "num r muted")); tr.appendChild(td(money(g.total), "num r")); return tr; }));
+      sec.appendChild(t.wrap); return sec;
+    }
+    if (d.byPerson.length > 1) two.appendChild(mini("Paid by", d.byPerson));
+    two.appendChild(mini("Payment method", d.byMethod));
+    paper.appendChild(two);
+
+    // ---- largest ----
+    if (d.items.length > 3) {
+      var ls = section("Largest expenses");
+      var ol = el("ol", "p-top");
+      d.top.forEach(function (e) {
+        var li = el("li"); li.style.setProperty("--h", catHue(e.category));
+        var l = el("div", "p-top-l"); l.appendChild(el("span", "p-catdot"));
+        var tx = el("div"); tx.appendChild(el("div", "p-top-name", e.desc || e.category)); tx.appendChild(el("div", "p-k2", e.category + " · " + fmtDate(e.date, { day: "numeric", month: "short" })));
+        l.appendChild(tx); li.appendChild(l);
+        li.appendChild(el("span", "num p-top-amt", money(e.amount)));
+        ol.appendChild(li);
+      });
+      ls.appendChild(ol); paper.appendChild(ls);
+    }
+
+    // ---- itemised list ----
+    var is = section("All transactions", d.items.length + " items");
+    var irows = [], lastDate = null;
+    d.items.forEach(function (e) {
+      var tr = el("tr", e.date !== lastDate ? "p-newday" : "");
+      tr.appendChild(td(e.date !== lastDate ? fmtDate(e.date, { day: "numeric", month: "short" }) : "", "p-date"));
+      lastDate = e.date;
+      var det = el("td", "p-det"); det.style.setProperty("--h", catHue(e.category));
+      var line1 = el("div", "p-det-1", e.desc || e.category);
+      if (e.hasReceipt) line1.appendChild(el("span", "p-rcpt", "Receipt"));
+      det.appendChild(line1);
+      var bits = [e.category]; if (e.method) bits.push(e.method); if (shared()) bits.push(realName(e.createdBy));
+      var l2 = el("div", "p-det-2"); l2.appendChild(el("span", "p-catdot")); l2.appendChild(document.createTextNode(bits.join(" · ")));
+      det.appendChild(l2);
+      tr.appendChild(det);
+      tr.appendChild(td(money(e.amount), "num r p-amt"));
+      irows.push(tr);
+    });
+    var it = tbl([{ label: "Date" }, { label: "Details" }, { label: "Amount", cls: "r" }], irows, "p-items");
+    var itf = el("tfoot");
+    [["Subtotal", money(d.total)], ["Total", money(d.total)]].forEach(function (r, i) {
+      var tr = el("tr", i ? "p-grand" : ""); var a = td(r[0]); a.colSpan = 2; tr.appendChild(a); tr.appendChild(td(r[1], "num r")); itf.appendChild(tr);
+    });
+    it.table.appendChild(itf);
+    is.appendChild(it.wrap); paper.appendChild(is);
+
+    paper.appendChild(footer(d));
+    return d;
+  }
+  function footer(d) {
+    var f = el("footer", "p-foot");
+    f.appendChild(el("div", null, "Covers expenses dated " + fullDate(pStart(d.key)) + " to " + fullDate(addDays(pNext(d.key), -1)) + ". Amounts in " + state.settings.currency + "."));
+    f.appendChild(el("div", null, "Generated by Ledger on " + new Date().toLocaleString(LOC(), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) + "."));
+    return f;
+  }
+
+  function openStatement(key) {
+    stmtKey = key;
+    var d = renderStatement(key);
+    $("stmtWrap").hidden = false; document.body.classList.add("stmt-open");
+    $("stmtScroll").scrollTop = 0;
+    $("stmtCsv").disabled = !d.items.length;
+    if (key === readyStatementKey()) { state.stmtSeen = key; metaSet("stmtSeen", key); renderStmtCard(); }
+  }
+  function closeStatement() { $("stmtWrap").hidden = true; document.body.classList.remove("stmt-open"); }
+
+  // The month that just ended, while it's fresh (first 10 days of the new month)
+  function readyStatementKey() {
+    var t = todayISO(), cur = periodKeyFor(t), prev = shiftMonth(cur, -1);
+    if (dayIndex(t, cur) > 9) return null;
+    return live().some(function (e) { return inPeriod(e.date, prev); }) ? prev : null;
+  }
+  function renderStmtCard() {
+    var ready = readyStatementKey();
+    var show = ready && state.stmtSeen !== ready;
+    $("stmtReady").hidden = !show;
+    if (show) $("stmtReadySub").textContent = periodLabel(ready) + " · " + money(sum(live().filter(function (e) { return inPeriod(e.date, ready); })));
+    var key = state.month, items = live().filter(function (e) { return inPeriod(e.date, key); });
+    var t = todayISO();
+    $("stmtCardSub").textContent = periodLabel(key) + " · " + (inPeriod(t, key) ? "in progress" : pStart(key) > t ? "not started" : "closed") + " · " + items.length + (items.length === 1 ? " item" : " items");
+  }
+  $("stmtCard").addEventListener("click", function () { openStatement(state.month); });
+  $("stmtReady").addEventListener("click", function () { var k = readyStatementKey(); if (k) openStatement(k); });
+  $("stmtClose").addEventListener("click", closeStatement);
+  $("stmtPrev").addEventListener("click", function () { openStatement(shiftMonth(stmtKey, -1)); });
+  $("stmtNext").addEventListener("click", function () { openStatement(shiftMonth(stmtKey, 1)); });
+  $("stmtPrint").addEventListener("click", function () {
+    var old = document.title;
+    document.title = "Ledger statement " + periodLabel(stmtKey) + " " + periodYear(stmtKey);
+    try { window.print(); } catch (e) { toast("Printing isn't available here"); }
+    setTimeout(function () { document.title = old; }, 1000);
+  });
+  $("stmtShare").addEventListener("click", function () {
+    var d = statementData(stmtKey);
+    var lines = ["Ledger statement · " + periodLabel(stmtKey) + ", " + periodYear(stmtKey),
+      "Total spent: " + money(d.total) + (d.budget ? " of " + money(d.budget) + " budget (" + Math.round(d.total / d.budget * 100) + "%)" : ""),
+      d.items.length + " transactions"];
+    if (d.catRows.length) lines.push("", "By category:");
+    d.catRows.filter(function (r) { return r.spent > 0; }).forEach(function (r) { lines.push("• " + r.name + ": " + money(r.spent) + (r.budget ? " / " + money(r.budget) : "")); });
+    var ins = statementInsights(d);
+    if (ins.length) { lines.push("", "Highlights:"); ins.forEach(function (i) { lines.push("• " + i.text); }); }
+    var text = lines.join("\n");
+    if (navigator.share) navigator.share({ title: "Ledger statement", text: text }).catch(function () {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Summary copied"); }, function () { toast("Couldn't copy the summary"); });
+  });
+  $("stmtCsv").addEventListener("click", function () {
+    var d = statementData(stmtKey);
+    if (!d.items.length) return;
+    shareOrDownload(new Blob([csvFor(d.items)], { type: "text/csv" }), "ledger-statement-" + stmtKey + ".csv");
+  });
+  (function () {
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    $("stmtHint").textContent = ios
+      ? "Save as PDF opens the print screen. Tap the Share button at the top of it, then Save to Files."
+      : "Save as PDF opens the print screen. Choose “Save as PDF” as the printer.";
+  })();
+
+  // =====================================================================
   //  Install prompt
   // =====================================================================
   var deferredPrompt = null;
@@ -1147,6 +1471,9 @@
   $("csvBtn").addEventListener("click", function () {
     var all = live();
     if (!all.length) { toast("No expenses to export yet"); return; }
+    shareOrDownload(new Blob([csvFor(all)], { type: "text/csv" }), "expenses-" + stamp() + ".csv");
+  });
+  function csvFor(all) {
     var head = ["Date", "Category", "Description", "Payment Method", "Amount", "Currency", "Has Receipt"];
     if (shared()) head.push("Added By");
     var rows = [head];
@@ -1156,8 +1483,8 @@
       rows.push(r);
     });
     var csv = "﻿" + rows.map(function (r) { return r.map(function (c) { c = String(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(","); }).join("\r\n");
-    shareOrDownload(new Blob([csv], { type: "text/csv" }), "expenses-" + stamp() + ".csv");
-  });
+    return csv;
+  }
 
   $("backupBtn").addEventListener("click", function () {
     toast("Preparing backup…");
@@ -1355,6 +1682,7 @@
         Object.keys(state.settings).forEach(function (k) { if (state.settings[k] == null) state.settings[k] = defaultSettings()[k]; });
       }
       if (r[2]) state.prefs = r[2];
+      metaGet("stmtSeen").then(function (v) { state.stmtSeen = v || null; if (state.tab === "overview") renderStmtCard(); }).catch(function () {});
     });
   }
 

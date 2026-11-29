@@ -1,5 +1,5 @@
 // Ledger Admin: offline shell + notifications. Bump VERSION when admin files change.
-const VERSION = "ledger-admin-v5";
+const VERSION = "ledger-admin-v6";
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icons/admin-192.png", "./icons/admin-512.png", "./icons/admin-maskable-512.png", "./icons/admin-apple-touch-icon.png",
